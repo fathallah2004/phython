@@ -1,5 +1,3 @@
-"""Fonctions qui affichent ou calculent, sans modifier les données."""
-
 import os
 
 import matplotlib.pyplot as plt
@@ -25,8 +23,7 @@ def afficher_types(df):
 
 
 def afficher_modalites(df):
-    """Affiche les modalités des variables catégorielles."""
-    # reservation_status_date est une date écrite en texte, pas une catégorie métier.
+    """Affiche les modalités des variables texte."""
     colonnes_texte = df.select_dtypes(include="object").columns.tolist()
     colonnes = []
     for colonne in colonnes_texte:
@@ -35,12 +32,10 @@ def afficher_modalites(df):
 
     resume = {}
     for colonne in colonnes:
-        # dropna=True : un manquant n'est pas une modalité (il est compté ailleurs).
         effectifs = df[colonne].value_counts(dropna=True)
         nb_modalites = len(effectifs)
         resume[colonne] = nb_modalites
         print(f"\n{colonne} : {nb_modalites} modalités")
-        # country a beaucoup de pays : on n'en montre que les plus fréquents.
         if nb_modalites <= 15:
             print(effectifs)
         else:
@@ -49,14 +44,13 @@ def afficher_modalites(df):
 
 
 def compter_valeurs_manquantes(df):
-    """Compte le nombre et le pourcentage de valeurs manquantes par colonne."""
+    """Compte le nombre et le pourcentage de valeurs manquantes."""
     nombre = df.isna().sum()
     pourcentage = (nombre / len(df) * 100).round(2)
     tableau = pd.DataFrame({
         "nombre": nombre,
         "pourcentage": pourcentage,
     })
-    # On n'affiche que les colonnes qui ont au moins un manquant.
     tableau = tableau[tableau["nombre"] > 0]
     tableau = tableau.sort_values(by="nombre", ascending=False)
     print("\nValeurs manquantes :")
@@ -72,9 +66,8 @@ def compter_doublons(df):
 
 
 def compter_incoherences(df):
-    """Compte les réservations sans client, sans nuit, ou avec un ADR incohérent."""
+    """Compte les réservations sans client, sans nuit ou avec un prix incohérent."""
     copie = df.copy()
-    # children a des manquants : on les met à 0 seulement pour pouvoir additionner.
     enfants = copie["children"].fillna(0)
     total_clients = copie["adults"] + enfants + copie["babies"]
     total_nuits = copie["stays_in_weekend_nights"] + copie["stays_in_week_nights"]
@@ -100,7 +93,7 @@ def compter_incoherences(df):
 
 
 def examiner_extremes(df):
-    """Affiche le résumé statistique de lead_time et adr."""
+    """Affiche le résumé statistique du délai et du prix."""
     resume = df[["lead_time", "adr"]].describe()
     print("\nValeurs extrêmes (lead_time et adr) :")
     print(resume)
@@ -108,7 +101,7 @@ def examiner_extremes(df):
 
 
 def calculer_statistiques(df, colonnes):
-    """Calcule les indicateurs de position et de dispersion."""
+    """Calcule moyenne, médiane, dispersion et coefficient de variation."""
     lignes = []
     for colonne in colonnes:
         serie = df[colonne]
@@ -119,7 +112,6 @@ def calculer_statistiques(df, colonnes):
         minimum = serie.min()
         maximum = serie.max()
         ecart_type = serie.std()
-        # Le coefficient de variation compare la dispersion à la moyenne.
         coefficient_variation = ecart_type / moyenne
         lignes.append({
             "variable": colonne,
@@ -142,7 +134,7 @@ def calculer_statistiques(df, colonnes):
 
 
 def interpreter_statistiques(tableau):
-    """Affiche une phrase d'interprétation par variable."""
+    """Indique si la moyenne est tirée par des valeurs hautes ou basses."""
     for _, ligne in tableau.iterrows():
         if ligne["moyenne"] > ligne["mediane"]:
             forme = "la moyenne dépasse la médiane : des valeurs hautes tirent la distribution."
@@ -169,19 +161,17 @@ def afficher_histogramme_lead_time(df):
     plt.title("Délai entre la réservation et l'arrivée")
     plt.xlabel("lead_time (jours)")
     plt.ylabel("Nombre de réservations")
-    # 30 classes : assez fin pour voir la forme, sans une barre par valeur.
     print("\nHistogramme : la plupart des réservations sont proches de l'arrivée, avec une longue traîne.")
     return sauver_graphique("histogramme_lead_time.png")
 
 
 def afficher_boxplot_adr(df):
-    """Dessine le boxplot du prix par nuit, en entier puis zoomé."""
+    """Dessine le boxplot du prix, en entier puis zoomé."""
     fig, axes = plt.subplots(1, 2, figsize=(10, 4))
     axes[0].boxplot(df["adr"])
     axes[0].set_title("Avec la valeur 5400")
     axes[0].set_ylabel("adr")
     axes[1].boxplot(df["adr"])
-    # 5400 écrase la boîte : le zoom montre Q1, la médiane et Q3.
     axes[1].set_ylim(-20, 400)
     axes[1].set_title("Zoom pour voir la boîte")
     fig.suptitle("Distribution du prix par nuit (adr)")
@@ -202,7 +192,7 @@ def afficher_barres_market_segment(df):
 
 
 def afficher_heatmap_correlation(df):
-    """Dessine la corrélation de quelques variables quantitatives."""
+    """Dessine les corrélations entre quelques variables quantitatives."""
     colonnes = [
         "lead_time",
         "adr",
@@ -216,49 +206,45 @@ def afficher_heatmap_correlation(df):
     plt.figure(figsize=(9, 7))
     sns.heatmap(matrice, annot=True, fmt=".2f", cmap="coolwarm", center=0)
     plt.title("Corrélations entre variables quantitatives")
-    # center=0 : la couleur neutre correspond à une absence de lien linéaire.
     print("Heatmap : liens faibles. Le plus visible relie lead_time et is_canceled (environ 0,29).")
     sauver_graphique("heatmap_correlation.png")
     return matrice
 
 
 def montrer_graphiques():
-    """Ouvre en même temps les quatre graphiques déjà dessinés."""
+    """Ouvre les graphiques déjà dessinés et attend leur fermeture."""
     print("Les fichiers sont dans le dossier graphiques/. Fermez les fenêtres pour continuer.")
     plt.show()
     return True
 
 
 def comparer_imputation_children(df):
-    """Compare la médiane et le mode pour children."""
+    """Compare la médiane et le mode pour les enfants manquants."""
     mediane = df["children"].median()
     mode = df["children"].mode().iloc[0]
     print("\nchildren manquants :", int(df["children"].isna().sum()))
     print("Stratégie médiane :", mediane)
     print("Stratégie mode :", mode)
-    # Les deux donnent 0 : remplir les 4 lignes ne change pas selon la stratégie.
     print("Les deux stratégies donnent 0. On retient la médiane, car children est numérique.")
     return mediane, mode
 
 
 def comparer_imputation_country(df):
-    """Compare le mode et la valeur Unknown pour country."""
+    """Compare le mode et la valeur Unknown pour les pays manquants."""
     mode = df["country"].mode().iloc[0]
     nb_manquants = int(df["country"].isna().sum())
     effectif_mode = int((df["country"] == mode).sum()) + nb_manquants
     print("\ncountry manquants :", nb_manquants)
     print("Stratégie mode (", mode, ") : effectif du pays =", effectif_mode)
     print("Stratégie Unknown : effectif Unknown =", nb_manquants)
-    # Imputer PRT inventerait la nationalité. Unknown garde la trace du manquant.
     print("On retient Unknown : le mode attribuerait le Portugal à des clients inconnus.")
     return mode
 
 
 def detecter_outliers_iqr(df, colonne):
-    """Compte les outliers avec les bornes Q1 - 1,5 IQR et Q3 + 1,5 IQR."""
+    """Compte les valeurs hors des bornes Q1 - 1,5 IQR et Q3 + 1,5 IQR."""
     q1 = df[colonne].quantile(0.25)
     q3 = df[colonne].quantile(0.75)
-    # IQR = écart entre Q1 et Q3. Au-delà de 1,5 IQR, la valeur est trop éloignée.
     iqr = q3 - q1
     borne_basse = q1 - 1.5 * iqr
     borne_haute = q3 + 1.5 * iqr
@@ -268,18 +254,16 @@ def detecter_outliers_iqr(df, colonne):
 
 
 def detecter_outliers_zscore(df, colonne, seuil=3):
-    """Compte les outliers dont la valeur absolue du Z-score dépasse le seuil."""
+    """Compte les valeurs dont le Z-score dépasse le seuil."""
     moyenne = df[colonne].mean()
     ecart_type = df[colonne].std()
     zscore = (df[colonne] - moyenne) / ecart_type
-    # Seuil 3 : la valeur est à plus de 3 écarts-types de la moyenne.
     nombre = int((zscore.abs() > seuil).sum())
     print(colonne, "Z-score >", seuil, ":", nombre)
     return nombre
 
 
 def comparer_outliers(df, colonne, seuil=3):
-    """Compare le nombre d'outliers IQR et Z-score pour une colonne."""
     nombre_iqr, borne_basse, borne_haute = detecter_outliers_iqr(df, colonne)
     nombre_zscore = detecter_outliers_zscore(df, colonne, seuil)
     print("Comparaison", colonne, "-> IQR :", nombre_iqr, "| Z-score :", nombre_zscore)
@@ -287,7 +271,6 @@ def comparer_outliers(df, colonne, seuil=3):
 
 
 def comparer_classes_lead_time(df):
-    """Affiche les effectifs des classes cut et qcut de lead_time."""
     print("\ncut (même largeur en jours) :")
     print(df["lead_time_cut"].value_counts().sort_index())
     print("qcut (même effectif par classe) :")
@@ -297,7 +280,6 @@ def comparer_classes_lead_time(df):
 
 
 def comparer_mises_a_echelle(df, colonnes):
-    """Affiche min, max, moyenne et écart-type avant et après scaling."""
     lignes = []
     for colonne in colonnes:
         versions = [colonne, colonne + "_minmax", colonne + "_standard"]
@@ -308,7 +290,6 @@ def comparer_mises_a_echelle(df, colonnes):
                 "min": serie.min(),
                 "max": serie.max(),
                 "moyenne": serie.mean(),
-                # ddof=0 : StandardScaler utilise l'écart-type de la population.
                 "ecart_type": serie.std(ddof=0),
             })
     tableau = pd.DataFrame(lignes).round(4)
@@ -318,7 +299,6 @@ def comparer_mises_a_echelle(df, colonnes):
 
 
 def verifier_qualite(df):
-    """Vérifie doublons, manquants ciblés et cohérence des nouvelles variables."""
     doublons = int(df.duplicated().sum())
     colonnes_ciblees = ["children", "country", "agent", "company"]
     manquants = int(df[colonnes_ciblees].isna().sum().sum())
@@ -342,7 +322,6 @@ def verifier_qualite(df):
 
 
 def comparer_avant_apres(df_avant, df_apres):
-    """Compare le nombre de lignes, de colonnes et de manquants."""
     manquants_avant = int(df_avant.isna().sum().sum())
     manquants_apres = int(df_apres.isna().sum().sum())
     print("\nAvant -> après")

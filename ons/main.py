@@ -1,5 +1,3 @@
-"""Point d'entrée : enchaîne les étapes dans l'ordre."""
-
 from analysis import (
     afficher_barres_market_segment,
     afficher_boxplot_adr,
@@ -45,7 +43,7 @@ from data_processing import (
 
 
 def main():
-    # A. On regarde le fichier. On ne change aucune valeur.
+    """Enchaîne l'exploration, le nettoyage, les nouvelles colonnes et l'export."""
     donnees = charger_donnees("data/hotel_bookings.csv")
     afficher_dimensions(donnees)
     afficher_types(donnees)
@@ -55,7 +53,6 @@ def main():
     compter_incoherences(donnees)
     examiner_extremes(donnees)
 
-    # B. Statistiques et graphiques, encore sur le fichier d'origine.
     statistiques = calculer_statistiques(donnees, ["adr", "lead_time"])
     interpreter_statistiques(statistiques)
     afficher_histogramme_lead_time(donnees)
@@ -64,7 +61,6 @@ def main():
     afficher_heatmap_correlation(donnees)
     montrer_graphiques()
 
-    # C. On corrige une copie : doublons, trous, lignes impossibles, prix extrêmes.
     jeu = supprimer_doublons(donnees)
     comparer_imputation_children(jeu)
     comparer_imputation_country(jeu)
@@ -74,30 +70,22 @@ def main():
     jeu = supprimer_reservations_sans_client(jeu)
     jeu = supprimer_adr_negatif(jeu)
     jeu = supprimer_sejours_sans_nuit(jeu)
-    # adr = 0 est gardé : séjour offert ou non facturé, pas un prix négatif.
     comparer_outliers(jeu, "adr", 3)
     comparer_outliers(jeu, "lead_time", 3)
-    # On plafonne adr. Un long lead_time reste une vraie réservation, on le garde.
     jeu = plafonner_adr(jeu)
-    # Après le plafond, deux lignes peuvent devenir identiques. On revérifie les doublons.
     jeu = supprimer_doublons(jeu)
 
-    # D. Nouvelles colonnes : date, durée, groupes, codes 0/1, mises à l'échelle.
-    # reservation_status dit déjà si le client a annulé.
-    # S'en servir pour prédire is_canceled donnerait la réponse à l'avance.
     jeu = ajouter_date_arrivee(jeu)
     jeu = ajouter_variables_sejour(jeu)
     jeu = ajouter_classes_lead_time(jeu, 4)
     comparer_classes_lead_time(jeu)
     jeu = encoder_hotel(jeu)
     jeu = regrouper_pays(jeu, 10)
-    # Ces deux colonnes n'ont pas d'ordre : une colonne 0/1 par modalité.
     jeu = encoder_variables_nominales(jeu, ["market_segment", "customer_type"])
     jeu = ajouter_mises_a_echelle(jeu, "adr")
     jeu = ajouter_mises_a_echelle(jeu, "lead_time")
     comparer_mises_a_echelle(jeu, ["adr", "lead_time"])
 
-    # E. On vérifie, on compare avec le début, on enregistre le CSV.
     verifier_qualite(jeu)
     comparer_avant_apres(donnees, jeu)
     exporter_donnees(jeu, "data/hotel_bookings_preprocessed.csv")
